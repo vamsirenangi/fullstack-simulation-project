@@ -1,7 +1,9 @@
 import { api } from './client';
 
-export async function getEmployees(search = '') {
-  const { data } = await api.get('/employees', { params: { search } });
+export async function getEmployees(search = '', departmentId = '') {
+  const params = { search };
+  if (departmentId) params.department_id = departmentId;
+  const { data } = await api.get('/employees', { params });
   return data;
 }
 
