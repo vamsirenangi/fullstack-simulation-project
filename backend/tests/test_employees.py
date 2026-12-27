@@ -1,3 +1,6 @@
+import pytest
+
+
 def employee_payload(email="new.employee@example.com"):
     return {
         "full_name": "New Employee",
@@ -19,14 +22,34 @@ def test_list_employees(client):
     assert response.json()[0]["department"]["name"] == "Engineering"
 
 
-def test_search_partial_name(client):
-    response = client.get("/api/employees", params={"search": "Rahul"})
+@pytest.mark.parametrize("search", ["Rahul", "rahul", "RAHUL", "RaHuL", "ahu", "  rahul  ", "SHAR"])
+def test_search_partial_name(client, search):
+    response = client.get("/api/employees", params={"search": search})
     assert response.status_code == 200
     assert [row["full_name"] for row in response.json()] == ["Rahul Sharma"]
 
 
-def test_search_empty_results(client):
-    assert client.get("/api/employees", params={"search": "Nobody Here"}).json() == []
+@pytest.mark.parametrize("search", ["Nobody Here", "xyz123", "%", "_"])
+def test_search_empty_results(client, search):
+    assert client.get("/api/employees", params={"search": search}).json() == []
+
+
+@pytest.mark.parametrize("search", ["", "   "])
+def test_blank_search_returns_full_directory(client, search):
+    expected = client.get("/api/employees").json()
+    assert client.get("/api/employees", params={"search": search}).json() == expected
+
+
+def test_search_respects_department(client):
+    params = {"search": "RAHUL", "department_id": 2}
+    assert client.get("/api/employees", params=params).json() == []
+
+
+def test_search_unicode_name(client):
+    payload = {**employee_payload(), "full_name": "Élodie Müller"}
+    assert client.post("/api/employees", json=payload).status_code == 201
+    rows = client.get("/api/employees", params={"search": "éLODIE MÜL"}).json()
+    assert [row["full_name"] for row in rows] == [payload["full_name"]]
 
 
 def test_filter_by_department(client):
