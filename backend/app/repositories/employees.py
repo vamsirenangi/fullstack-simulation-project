@@ -5,8 +5,12 @@ from ..models import Employee, Department
 
 def list_employees(db: Session, search: str = "", department_id: int | None = None):
     query = select(Employee).options(joinedload(Employee.department))
-    if search.strip():
-        query = query.where(func.instr(Employee.full_name, search.strip()) > 0)
+    term = search.strip()
+    if term:
+        if db.get_bind().dialect.name == "sqlite":
+            query = query.where(func.instr(func.casefold(Employee.full_name), term.casefold()) > 0)
+        else:
+            query = query.where(Employee.full_name.icontains(term, autoescape=True))
     if department_id is not None:
         query = query.where(Employee.department_id == department_id)
     return db.scalars(query.order_by(Employee.full_name, Employee.id)).all()
